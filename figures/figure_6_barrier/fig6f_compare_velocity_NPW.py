@@ -145,7 +145,7 @@ else:
 st.filter("bandpass", freqmin=fmin, freqmax=fmax, corners=4, zerophase=True)
 
 # Prepare Plot
-fig, ax = plt.subplots(1, 1, figsize=(8.5, 3.4))
+fig, ax = plt.subplots(1, 1, figsize=(10.5, 3.4))
 
 # 1. Process and Plot SeisSol (Synthetics)
 
@@ -229,7 +229,7 @@ ax.set_ylabel("Velocity (m/s)")
 ax.spines["top"].set_visible(False)
 ax.spines["right"].set_visible(False)
 
-ax.legend(loc="upper right", frameon=False, bbox_to_anchor=(1.0, 1.2))
+ax.legend(loc="upper right", frameon=False, bbox_to_anchor=(1.26, 1.2))
 
 plt.tight_layout()
 plt.savefig("NPW_velocity_comparison_N.svg")
