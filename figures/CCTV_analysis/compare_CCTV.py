@@ -43,8 +43,9 @@ class FaultReceiverData:
         self.SRd = mydata[:, variablelist.index("SRd")] * ssign
 
         dt = self.Time[1] - self.Time[0]
-        self.Sls = np.cumsum(self.SRs) * dt
-        self.Sld = np.cumsum(self.SRd) * dt
+
+        self.Sls = mydata[:, variablelist.index("Sls")]
+        self.Sld = mydata[:, variablelist.index("Sld")] * ssign
 
         if "T_s" in variablelist:
             self.T_s = mydata[:, variablelist.index("T_s")]
@@ -448,7 +449,7 @@ else:
 
     ax = axes[1]
     plt.ylim([-0.6, 0.6])
-    df = pd.read_csv("Kearse_and_Kaneko.csv")
+    df = pd.read_csv("tmp/Kearse_and_Kaneko.csv")
 
     plt.scatter(
         df["strike_slip(m)"],
