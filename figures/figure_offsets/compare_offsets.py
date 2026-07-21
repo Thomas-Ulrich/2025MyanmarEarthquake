@@ -16,8 +16,9 @@ import argparse
 from matplotlib.colors import Normalize
 from tqdm import tqdm
 import pickle
+import glob
 
-plt.rcParams['svg.fonttype'] = 'none'
+plt.rcParams["svg.fonttype"] = "none"
 plt.rc("font", size=12)
 
 
@@ -205,7 +206,7 @@ def compute_rms_offset(folder, offset_data, bestmodel, threshold_z):
 
     with open(f"{folder_path}/../compiled_results.pkl", "rb") as f:
         df = pickle.load(f)
-    
+
     # 1) Trier par gof_offsets (du pire au meilleur, par ex.)
     df_sorted = df.sort_values("gof_offsets", ascending=True)
 
@@ -235,6 +236,17 @@ def compute_rms_offset(folder, offset_data, bestmodel, threshold_z):
         base_name = row["faultfn"]
         gof = row["gof_offsets"]
         fault = f"{folder_path}/{base_name}_compacted-fault.xdmf"
+        pattern = f"{folder_path}/{base_name}*-fault.xdmf"
+        matching_files = glob.glob(pattern)
+
+        if matching_files:
+            fault = matching_files[0]
+            sx = seissolxdmfExtended(fault)
+            if len(matching_files) > 1:
+                print(f"warning: several files matching {pattern}")
+        else:
+            print(f"skipping: no file matching {pattern}")
+            continue
 
         if bestmodel in base_name:
             color = "#0834acff"
@@ -245,8 +257,6 @@ def compute_rms_offset(folder, offset_data, bestmodel, threshold_z):
             alpha = 0.2
             linewidth = 1.2
 
-        # Read SeisSol output
-        sx = seissolxdmfExtended(f"{fault}")
         fault_centers = sx.compute_centers()
         idt = sx.ReadNdt() - 1
         Sls = np.abs(sx.ReadData("Sls", idt))
