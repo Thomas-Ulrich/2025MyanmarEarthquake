@@ -18,7 +18,7 @@ matplotlib.rc("ytick", labelsize=ps)
 
 # --- Parameters ---
 fmin = 0.05
-fmax = 0.8
+fmax = 0.5
 t_before = 30
 t_after = 110
 network = "GE"
@@ -145,13 +145,13 @@ else:
 st.filter("bandpass", freqmin=fmin, freqmax=fmax, corners=4, zerophase=True)
 
 # Prepare Plot
-fig, ax = plt.subplots(1, 1, figsize=(8.5, 3))
+fig, ax = plt.subplots(1, 1, figsize=(10.5, 3.4))
 
 # 1. Process and Plot SeisSol (Synthetics)
 
 prefix_path_list = [
-    "seissol_output/dyn_0080_coh0.25_1.0_B0.95_C0.15_R0.95",
-    "seissol_output/dyn_0380_coh0.25_1.0_B0.95_C0.15_R0.95_tear_2p5km",
+    "../seissol_outputs/data_fig6_barrier/dyn_0080_coh0.25_1.0_B0.95_C0.15_R0.95",
+    "../seissol_outputs/data_fig6_barrier/dyn_1080_coh0.25_1.0_B0.95_C0.15_R0.95_barrier",
 ]
 
 for prefix_path in prefix_path_list:
@@ -225,10 +225,13 @@ for tr in st.select(component="N"):
 ax.set_xlim(40, 80)  # Focus on the event duration
 ax.set_xlabel("Time (s)")
 ax.set_ylabel("Velocity (m/s)")
-ax.legend(loc="upper right", frameon=False)
 
 ax.spines["top"].set_visible(False)
 ax.spines["right"].set_visible(False)
+
+ax.legend(loc="upper right", frameon=False, bbox_to_anchor=(1.26, 1.2))
+
 plt.tight_layout()
 plt.savefig("NPW_velocity_comparison_N.svg")
+
 plt.show()

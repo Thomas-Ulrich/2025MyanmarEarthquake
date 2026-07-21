@@ -3,6 +3,7 @@
 import argparse
 import glob
 import pickle
+import os
 
 import matplotlib
 import matplotlib.pyplot as plt
@@ -159,5 +160,7 @@ ax.spines["right"].set_visible(False)
 
 
 fn = "figures/NPW_comparison.svg"
+os.makedirs(os.path.dirname(fn), exist_ok=True)
+
 plt.savefig(fn, bbox_inches="tight")
 print(f"done writing {fn}")

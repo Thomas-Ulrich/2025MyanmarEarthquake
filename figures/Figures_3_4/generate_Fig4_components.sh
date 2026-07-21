@@ -2,6 +2,8 @@
 # offsets
 set -xe
 best=0080
+# On LUMI_G
+# singularity exec -B $(pwd) rapid_eq_lumi.sif python 2025MyanmarEarthquake/figures/figure_offsets/compare_offsets.py extracted_output/dyn_0 tmp/offsets.csv 0080
 python ../2025MyanmarEarthquake/figures/figure_offsets/compare_offsets.py extracted_output/dyn_0 offsets.csv $best
 #redyn metrics fault-offsets extracted_output/dyn_0 --bestmodel 0080 Myanmar_sentinel2_offset_latlon_v2.csv
 
