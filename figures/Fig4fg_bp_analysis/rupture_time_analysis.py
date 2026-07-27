@@ -1,12 +1,18 @@
 import argparse
 import os
+
+# --- CARTOPY IMPORTS ---
+import cartopy.crs as ccrs
+import cartopy.feature as cfeature
 import matplotlib.pylab as plt
+import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
 import numpy as np
 import pandas as pd
-from pyproj import Transformer
-from scipy.spatial import cKDTree
 import seissolxdmf
 import trimesh
+from pyproj import Transformer
+from scipy.spatial import cKDTree
 
 
 class seissolxdmfExtended(seissolxdmf.seissolxdmf):
@@ -81,7 +87,7 @@ trace_lats_sorted = trace_lats[sort_idx]
 dist_sorted = dist_along_trace[sort_idx]
 
 # --- PLOT INITIALIZATION ---
-fig, ax = plt.subplots(1, 1, figsize=(8, 6), sharey=True)
+fig, ax = plt.subplots(1, 1, figsize=(0.955*8, 0.955*6), sharey=True)
 ax.set_xlabel("Rupture time (s)")
 ax.set_ylabel("Distance along fault from epicenter (km)")
 ax.get_xaxis().tick_bottom()
@@ -173,6 +179,14 @@ if os.path.exists(bp_file):
     bp = np.loadtxt(bp_file, skiprows=1)
     bp_lats = bp[:, 0]
     bp_times = bp[:, 2]
+    bp_energy = bp[:, 4]
+    
+    # 2. Normalize energy to a reasonable scatter marker size (e.g., range between 30 and 150)
+    e_min, e_max = np.min(bp_energy), np.max(bp_energy)
+    s_min, s_max = 30.0, 150.0  # Base and maximum area in points^2
+    
+    marker_sizes = s_min + (bp_energy - e_min) / (e_max - e_min) * (s_max - s_min)
+
 
     bp_dist_along_trace = np.interp(bp_lats, trace_lats_sorted, dist_sorted)
 
@@ -182,9 +196,9 @@ if os.path.exists(bp_file):
         c=bp_times,
         cmap="Reds",
         vmin=0,
-        vmax=70,
+        vmax=80,
         marker="D",
-        s=60,
+        s=marker_sizes,  # <--- Modulates diamond size based on beamforming energy
         edgecolor="darkred",
         linewidth=0.8,
         label="Australia",
@@ -257,4 +271,113 @@ if not os.path.exists("output"):
 fn = "output/RT_median_along_strike.svg"
 plt.savefig(fn, dpi=200, bbox_inches="tight")
 print(f"done writing {fn}")
-plt.show()
+#plt.show()
+
+# ==============================================================================
+# FIGURE 2: GEOGRAPHIC MAP VIEW WITH CARTOPY (LON, LAT)
+# ==============================================================================
+# PlateCarree is standard geographical lon/lat projection
+proj = ccrs.PlateCarree()
+
+fig2 = plt.figure(figsize=(6, 4.2))
+ax2 = fig2.add_subplot(1, 1, 1, projection=proj)
+
+
+# 2. Convert fault trace nodes from projected meters back to Longitude / Latitude
+trace_lons, trace_lats_all = transformeri.transform(
+    trace_nodes[:, 0], trace_nodes[:, 1]
+)
+
+# 3. Plot the fault trace in solid black ABOVE basemap
+ax2.plot(
+    trace_lons,
+    trace_lats_all,
+    color="black",
+    linewidth=2.5,
+    label="Fault Trace",
+    transform=proj,
+    zorder=4,
+)
+
+# 4. Plot Backprojection (BP) results (Colorbar capped at 80 s)
+if os.path.exists(bp_file):
+    bp_lons = np.interp(bp_lats, trace_lats_sorted, trace_lons[sort_idx])
+
+    sc = ax2.scatter(
+        bp_lons,
+        bp_lats,
+        c=bp_times,
+        cmap="Reds",
+        vmin=0,
+        vmax=80,  # Colorbar stops at 80s
+        marker="D",
+        s=marker_sizes,  # <--- Modulates diamond size based on beamforming energy
+        edgecolor="darkred",
+        linewidth=0.8,
+        label="Australia BP",
+        transform=proj,
+        zorder=5,
+    )
+
+    cbar = plt.colorbar(sc, ax=ax2, pad=0.03, shrink=0.7)#, extend="max")
+    cbar.set_label("Time relative to origin (s)")
+
+# 5. Plot Hypocenter (Star)
+ax2.plot(
+    hypo_lon,
+    hypo_lat,
+    marker="*",
+    markersize=16,
+    color="gold",
+    markeredgecolor="black",
+    markeredgewidth=1.2,
+    label="Hypocenter",
+    transform=proj,
+    zorder=6,
+)
+
+# --- MAP EXTENT & 1-DEGREE GRIDLINES ---
+# Adjust extent so longitude extends cleanly past 97.0°E
+min_lon = trace_lons.min() - 0.7
+max_lon = max(trace_lons.max() + 0.5, 97.4)  # Ensures 97°E is comfortably inside the map area
+min_lat = trace_lats_all.min() - 0.7
+max_lat = trace_lats_all.max() + 0.7
+
+ax2.set_extent([min_lon, max_lon, min_lat, max_lat], crs=proj)
+
+
+# Configure Gridlines and Degree Ticks (every 1.0 degree)
+gl = ax2.gridlines(
+    crs=proj,
+    draw_labels=True,
+    linewidth=1.0,
+    color="gray",
+    alpha=0.6,
+    linestyle="--",
+    zorder=3,
+)
+
+# Hide top/right labels for clean publication styling
+gl.top_labels = False
+gl.right_labels = False
+
+# Lock tick steps to 1.0 degree
+gl.xlocator = mticker.MultipleLocator(1.0)
+gl.ylocator = mticker.MultipleLocator(1.0)
+
+# Format ticks with °E / °N
+gl.xformatter = mticker.FuncFormatter(
+    lambda x, pos: f"{abs(x):g}°{'E' if x >= 0 else 'W'}"
+)
+gl.yformatter = mticker.FuncFormatter(
+    lambda y, pos: f"{abs(y):g}°{'N' if y >= 0 else 'S'}"
+)
+
+# Legend placement
+#ax2.legend(loc="upper right", framealpha=0.9, facecolor="white").set_zorder(10)
+
+# Save Map View Figure
+fn_map = "output/BP_map_view_cartopy.svg"
+fig2.savefig(fn_map, dpi=200, bbox_inches="tight")
+print(f"done writing {fn_map}")
+#plt.show()
