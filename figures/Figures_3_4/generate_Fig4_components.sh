@@ -20,6 +20,9 @@ python ../2025MyanmarEarthquake/figures/CCTV_analysis/compare_CCTV.py extracted_
 #CCTV strike-slip vs dip slip
 python ../2025MyanmarEarthquake/figures/CCTV_analysis/compare_CCTV.py extracted_output/dyn_$best --align --strike_vs
 
+# Back projection
+python ../2025MyanmarEarthquake/figures/Fig4fg_bp_analysis/rupture_time_analysis.py --fault extracted_output/dyn_$best*-fault.xdmf
+
 mkdir -p figures_for_fig4
 mv figures/comparison_offset_all_models.svg figures_for_fig4
 mv figures/moment_rate.svg figures_for_fig4
