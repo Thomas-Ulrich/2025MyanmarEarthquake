@@ -174,7 +174,7 @@ for i, fn in enumerate(args.fault):
     )
 
 # --- BACKPROJECTION DATA ---
-bp_file = "filtered_result0.02au.txt"
+bp_file = "../Myanmar_Dynamic/data_fig4_ensemble/back_projection_0.02au.txt"
 if os.path.exists(bp_file):
     bp = np.loadtxt(bp_file, skiprows=1)
     bp_lats = bp[:, 0]
