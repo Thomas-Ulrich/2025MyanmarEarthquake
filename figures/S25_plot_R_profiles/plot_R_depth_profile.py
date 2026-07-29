@@ -75,10 +75,10 @@ if __name__ == "__main__":
             fault_name = os.path.splitext(os.path.basename(fault_yaml_file))[0]
             if "sn" in fault_name:
                 sigma_n = float(fault_name.split("sn")[-1])
-                first_param = rf"$\sigma_n$ = {sigma_n} MPa"
+                first_param = rf"$\sigma_\mathrm{{n}}$ = {sigma_n} MPa"
             else:
                 R = float(fault_name.split("R")[-1])
-                first_param = f"R = {R} "
+                first_param = rf"$R_\mathrm{{u}}$ = {R} "
             depth_km = depth / 1e3
             ax.set_title(first_param + f"depth = {depth_km:.1f} km")
 
