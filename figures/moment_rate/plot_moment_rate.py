@@ -179,7 +179,7 @@ ax.spines["right"].set_visible(False)
 ax.get_xaxis().tick_bottom()
 ax.get_yaxis().tick_left()
 
-ax.set_ylabel(r"Moment rate (e19 $\times$ Nm/s)")
+ax.set_ylabel(r"Moment rate ($\times 10^{19}$ Nm/s)")
 ax.set_xlabel("Time (s)")
 labels = [lab.get_label() for lab in plotted_lines]
 # kargs = {"bbox_to_anchor": (1.0, 1.28)}
