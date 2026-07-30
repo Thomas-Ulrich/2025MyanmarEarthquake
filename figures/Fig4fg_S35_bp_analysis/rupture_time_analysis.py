@@ -55,9 +55,17 @@ def get_fault_trace():
 parser = argparse.ArgumentParser(description="Extract slip profile along fault trace.")
 parser.add_argument("--fault", nargs="+", help="Fault XDMF file names", required=True)
 parser.add_argument(
+    "--arrays",
+    nargs="+",
+    help="array used for plotting",
+    default=["Australia"],
+    choices=["Australia", "Europe", "Alaska"],
+)
+parser.add_argument(
     "--downsample", nargs=1, help="Take one node every n", default=5, type=int
 )
 args = parser.parse_args()
+target_keys = args.arrays
 
 # --- GLOBAL STYLING & PROJECTIONS ---
 plt.rc("font", family="FreeSans", size=12)
@@ -87,7 +95,7 @@ trace_lats_sorted = trace_lats[sort_idx]
 dist_sorted = dist_along_trace[sort_idx]
 
 # --- PLOT INITIALIZATION ---
-fig, ax = plt.subplots(1, 1, figsize=(0.955*8, 0.955*6), sharey=True)
+fig, ax = plt.subplots(1, 1, figsize=(0.955 * 8, 0.955 * 6), sharey=True)
 ax.set_xlabel("Rupture time (s)")
 ax.set_ylabel("Distance along fault from epicenter (km)")
 ax.get_xaxis().tick_bottom()
@@ -173,39 +181,72 @@ for i, fn in enumerate(args.fault):
         zorder=2,
     )
 
-# --- BACKPROJECTION DATA ---
-bp_file = "../Myanmar_Dynamic/data_fig4_ensemble/back_projection_0.02au.txt"
-if os.path.exists(bp_file):
-    bp = np.loadtxt(bp_file, skiprows=1)
-    bp_lats = bp[:, 0]
-    bp_times = bp[:, 2]
-    bp_energy = bp[:, 4]
-    
-    # 2. Normalize energy to a reasonable scatter marker size (e.g., range between 30 and 150)
-    e_min, e_max = np.min(bp_energy), np.max(bp_energy)
-    s_min, s_max = 30.0, 150.0  # Base and maximum area in points^2
-    
-    marker_sizes = s_min + (bp_energy - e_min) / (e_max - e_min) * (s_max - s_min)
 
+# 1. Configuration for each dataset (file path, marker style, color, label, etc.)
+bp_datasets = {
+    "Australia": {
+        "file": "../Myanmar_Dynamic/data_fig4_ensemble/back_projection_0.02au.txt",
+        "marker": "D",  # Diamond
+        "cmap": "Reds",
+        "edgecolor": "darkred",
+    },
+    "Alaska": {
+        "file": "../Myanmar_Dynamic/data_fig4_ensemble/back_projection_0.02ak.txt",
+        "marker": "^",  # Triangle
+        "cmap": "Greens",
+        "edgecolor": "darkgreen",
+    },
+    "Europe": {
+        "file": "../Myanmar_Dynamic/data_fig4_ensemble/back_projection_0.02eu.txt",
+        "marker": "s",  # Square
+        "cmap": "Blues",
+        "edgecolor": "darkblue",
+    },
+}
 
-    bp_dist_along_trace = np.interp(bp_lats, trace_lats_sorted, dist_sorted)
+# Base and maximum area for marker scaling
+s_min, s_max = 30.0, 150.0
 
-    ax.scatter(
-        bp_times,
-        bp_dist_along_trace,
-        c=bp_times,
-        cmap="Reds",
-        vmin=0,
-        vmax=80,
-        marker="D",
-        s=marker_sizes,  # <--- Modulates diamond size based on beamforming energy
-        edgecolor="darkred",
-        linewidth=0.8,
-        label="Australia",
-        zorder=3,
-    )
-else:
-    print(f"Warning: {bp_file} not found, skipping BP scatter plot.")
+# 2. Iterate through each dataset and plot if file exists
+for label, config in bp_datasets.items():
+    if label not in target_keys:
+        continue
+    filepath = config["file"]
+
+    if os.path.exists(filepath):
+        bp = np.loadtxt(filepath, skiprows=1)
+        bp_lats = bp[:, 0]
+        bp_times = bp[:, 2]
+        bp_energy = bp[:, 4]
+
+        # Avoid divide-by-zero if min == max
+        e_min, e_max = np.min(bp_energy), np.max(bp_energy)
+        if e_max > e_min:
+            marker_sizes = s_min + (bp_energy - e_min) / (e_max - e_min) * (
+                s_max - s_min
+            )
+        else:
+            marker_sizes = np.full_like(bp_energy, (s_min + s_max) / 2.0)
+
+        # Map latitudes to distance along the fault/trace
+        bp_dist_along_trace = np.interp(bp_lats, trace_lats_sorted, dist_sorted)
+
+        ax.scatter(
+            bp_times,
+            bp_dist_along_trace,
+            c=bp_times,
+            cmap=config["cmap"],
+            vmin=0,
+            vmax=80,
+            marker=config["marker"],
+            s=marker_sizes,
+            edgecolor=config["edgecolor"],
+            linewidth=0.8,
+            label=label,
+            zorder=3,
+        )
+    else:
+        print(f"Warning: {filepath} not found, skipping {label} BP scatter plot.")
 
 # --- NPW MARKER ---
 d_NPW = np.interp(19.78, trace_lats_sorted, dist_sorted)
@@ -271,113 +312,131 @@ if not os.path.exists("output"):
 fn = "output/RT_median_along_strike.svg"
 plt.savefig(fn, dpi=200, bbox_inches="tight")
 print(f"done writing {fn}")
-#plt.show()
+# plt.show()
 
 # ==============================================================================
-# FIGURE 2: GEOGRAPHIC MAP VIEW WITH CARTOPY (LON, LAT)
+# FIGURE 2: GEOGRAPHIC MAP VIEWS WITH CARTOPY (1 MAP PER ARRAY)
 # ==============================================================================
-# PlateCarree is standard geographical lon/lat projection
 proj = ccrs.PlateCarree()
 
-fig2 = plt.figure(figsize=(6, 4.2))
-ax2 = fig2.add_subplot(1, 1, 1, projection=proj)
-
-
-# 2. Convert fault trace nodes from projected meters back to Longitude / Latitude
+# Convert fault trace nodes from projected meters back to Longitude / Latitude
 trace_lons, trace_lats_all = transformeri.transform(
     trace_nodes[:, 0], trace_nodes[:, 1]
 )
 
-# 3. Plot the fault trace in solid black ABOVE basemap
-ax2.plot(
-    trace_lons,
-    trace_lats_all,
-    color="black",
-    linewidth=2.5,
-    label="Fault Trace",
-    transform=proj,
-    zorder=4,
-)
+# Base and maximum area for marker scaling
+s_min, s_max = 30.0, 150.0
 
-# 4. Plot Backprojection (BP) results (Colorbar capped at 80 s)
-if os.path.exists(bp_file):
+# Generate an individual Cartopy map for each array dataset
+for label, config in bp_datasets.items():
+    if label not in target_keys:
+        continue
+    filepath = config["file"]
+
+    if not os.path.exists(filepath):
+        print(f"Warning: {filepath} not found, skipping map for {label}.")
+        continue
+
+    # Load array data
+    bp = np.loadtxt(filepath, skiprows=1)
+    bp_lats = bp[:, 0]
+    bp_times = bp[:, 2]
+    bp_energy = bp[:, 4]
+
+    # Normalize energy to scale marker sizes
+    e_min, e_max = np.min(bp_energy), np.max(bp_energy)
+    if e_max > e_min:
+        marker_sizes = s_min + (bp_energy - e_min) / (e_max - e_min) * (s_max - s_min)
+    else:
+        marker_sizes = np.full_like(bp_energy, (s_min + s_max) / 2.0)
+
+    # Map latitudes to longitudes along fault trace
     bp_lons = np.interp(bp_lats, trace_lats_sorted, trace_lons[sort_idx])
 
-    sc = ax2.scatter(
+    # Create standalone Cartopy map figure
+    fig, ax = plt.subplots(figsize=(6, 4.2), subplot_kw={"projection": proj})
+
+    # 1. Fault Trace
+    ax.plot(
+        trace_lons,
+        trace_lats_all,
+        color="black",
+        linewidth=2.5,
+        label="Fault Trace",
+        transform=proj,
+        zorder=4,
+    )
+
+    # 2. Back-projection Scatter
+    sc = ax.scatter(
         bp_lons,
         bp_lats,
         c=bp_times,
-        cmap="Reds",
+        cmap=config["cmap"],
         vmin=0,
-        vmax=80,  # Colorbar stops at 80s
-        marker="D",
-        s=marker_sizes,  # <--- Modulates diamond size based on beamforming energy
-        edgecolor="darkred",
+        vmax=80,
+        marker=config["marker"],
+        s=marker_sizes,
+        edgecolor=config["edgecolor"],
         linewidth=0.8,
-        label="Australia BP",
+        label=f"{label} Array",
         transform=proj,
         zorder=5,
     )
 
-    cbar = plt.colorbar(sc, ax=ax2, pad=0.03, shrink=0.7)#, extend="max")
-    cbar.set_label("Time relative to origin (s)")
+    # 3. Hypocenter (Star)
+    ax.plot(
+        hypo_lon,
+        hypo_lat,
+        marker="*",
+        markersize=16,
+        color="gold",
+        markeredgecolor="black",
+        markeredgewidth=1.2,
+        label="Hypocenter",
+        transform=proj,
+        zorder=6,
+    )
 
-# 5. Plot Hypocenter (Star)
-ax2.plot(
-    hypo_lon,
-    hypo_lat,
-    marker="*",
-    markersize=16,
-    color="gold",
-    markeredgecolor="black",
-    markeredgewidth=1.2,
-    label="Hypocenter",
-    transform=proj,
-    zorder=6,
-)
+    # 4. Extent and Gridlines
+    min_lon = trace_lons.min() - 0.7
+    max_lon = max(trace_lons.max() + 0.5, 97.4)
+    min_lat = trace_lats_all.min() - 0.7
+    max_lat = trace_lats_all.max() + 0.7
+    ax.set_extent([min_lon, max_lon, min_lat, max_lat], crs=proj)
 
-# --- MAP EXTENT & 1-DEGREE GRIDLINES ---
-# Adjust extent so longitude extends cleanly past 97.0°E
-min_lon = trace_lons.min() - 0.7
-max_lon = max(trace_lons.max() + 0.5, 97.4)  # Ensures 97°E is comfortably inside the map area
-min_lat = trace_lats_all.min() - 0.7
-max_lat = trace_lats_all.max() + 0.7
+    gl = ax.gridlines(
+        crs=proj,
+        draw_labels=True,
+        linewidth=1.0,
+        color="gray",
+        alpha=0.6,
+        linestyle="--",
+        zorder=3,
+    )
+    gl.top_labels = False
+    gl.right_labels = False
+    gl.xlocator = mticker.MultipleLocator(1.0)
+    gl.ylocator = mticker.MultipleLocator(1.0)
+    gl.xformatter = mticker.FuncFormatter(
+        lambda x, pos: f"{abs(x):g}°{'E' if x >= 0 else 'W'}"
+    )
+    gl.yformatter = mticker.FuncFormatter(
+        lambda y, pos: f"{abs(y):g}°{'N' if y >= 0 else 'S'}"
+    )
 
-ax2.set_extent([min_lon, max_lon, min_lat, max_lat], crs=proj)
+    # 5. Colorbar & Styling
+    cbar = fig.colorbar(sc, ax=ax, pad=0.03, shrink=0.7)
+    if len(target_keys) == 1:
+        cbar.set_label("Time relative to origin (s)")
+    if len(target_keys) == 3:
+        ax.set_title(label, fontsize=12, pad=10)
 
+    # Save output for each array individually
+    if not os.path.exists("output"):
+        os.makedirs("output")
 
-# Configure Gridlines and Degree Ticks (every 1.0 degree)
-gl = ax2.gridlines(
-    crs=proj,
-    draw_labels=True,
-    linewidth=1.0,
-    color="gray",
-    alpha=0.6,
-    linestyle="--",
-    zorder=3,
-)
-
-# Hide top/right labels for clean publication styling
-gl.top_labels = False
-gl.right_labels = False
-
-# Lock tick steps to 1.0 degree
-gl.xlocator = mticker.MultipleLocator(1.0)
-gl.ylocator = mticker.MultipleLocator(1.0)
-
-# Format ticks with °E / °N
-gl.xformatter = mticker.FuncFormatter(
-    lambda x, pos: f"{abs(x):g}°{'E' if x >= 0 else 'W'}"
-)
-gl.yformatter = mticker.FuncFormatter(
-    lambda y, pos: f"{abs(y):g}°{'N' if y >= 0 else 'S'}"
-)
-
-# Legend placement
-#ax2.legend(loc="upper right", framealpha=0.9, facecolor="white").set_zorder(10)
-
-# Save Map View Figure
-fn_map = "output/BP_map_view_cartopy.svg"
-fig2.savefig(fn_map, dpi=200, bbox_inches="tight")
-print(f"done writing {fn_map}")
-#plt.show()
+    fn_map = f"output/BP_map_{label.lower()}.svg"
+    fig.savefig(fn_map, dpi=200, bbox_inches="tight")
+    plt.close(fig)  # Close figure to clear memory
+    print(f"done writing {fn_map}")
