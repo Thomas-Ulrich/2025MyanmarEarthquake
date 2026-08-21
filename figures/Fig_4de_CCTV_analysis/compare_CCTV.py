@@ -179,7 +179,7 @@ matplotlib.rc("xtick", labelsize=ps)
 matplotlib.rc("ytick", labelsize=ps)
 
 
-fig = plt.figure(figsize=(4.0, 7.5 * 5.0 / 16), dpi=80)
+fig = plt.figure(figsize=(4.0, 7.5 * 5.0 / 16), dpi=200)
 ax = fig.add_subplot(111)
 
 
@@ -287,7 +287,7 @@ for i, row in df.sort_values("gof_slip_rate").iterrows():
 
     if args.plot_all:
         gof = row["gof_slip_rate"]
-        plt.plot(time_shifted, sr_shifted, color=cmap(norm(gof)), alpha=0.2)
+        plt.plot(time_shifted, sr_shifted, color=cmap(norm(gof)), alpha=0.2, rasterized=True)
 
 # Create a results list aligned with rec_files list
 # This ensures 'results' and 'wrms' have the same length and order
@@ -424,7 +424,7 @@ else:
     matplotlib.rc("ytick", labelsize=ps)
 
     # strike slip vs dip slip figure:
-    fig, axes = plt.subplots(1, 2, figsize=(5, 2.5), dpi=100, sharex=True, sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(5, 2.5), dpi=200, sharex=True, sharey=True)
     ax = axes[0]
 
     print("10 best models:")
@@ -442,6 +442,7 @@ else:
                 vmax=3,  # fix color scale 0–3
                 s=30,  # marker size (adjust as needed)
                 label=f"{sim_id}, {float(wrms[modeli]):.2f}",
+                rasterized=True,
             )
 
     ax.set_xlabel("Strike slip (m)")

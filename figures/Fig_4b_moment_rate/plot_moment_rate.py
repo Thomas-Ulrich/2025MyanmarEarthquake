@@ -38,6 +38,7 @@ def add_seissol_data(ax, label, fn, plotted_lines, color, linewidth, alpha=1):
     if label is not None:
         label = f"{label} (Mw={Mw:.2f})"
 
+    rasterized = False if color== "#0834acff" else True
     line = ax.plot(
         df.index.values,
         df["seismic_moment_rate"] / scale,
@@ -45,6 +46,7 @@ def add_seissol_data(ax, label, fn, plotted_lines, color, linewidth, alpha=1):
         color=color,
         alpha=alpha,
         linewidth=linewidth,
+        rasterized=rasterized,
     )
     plotted_lines.append(line[0])
     return plotted_lines
@@ -62,7 +64,7 @@ matplotlib.rc("ytick", labelsize=ps)
 matplotlib.rcParams["lines.linewidth"] = 0.5
 plotted_lines = []
 
-fig = plt.figure(figsize=(9.5, 3), dpi=80)
+fig = plt.figure(figsize=(9.5, 3), dpi=200)
 ax = fig.add_subplot(111)
 
 

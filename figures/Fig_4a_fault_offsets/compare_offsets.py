@@ -282,6 +282,7 @@ def compute_rms_offset(folder, offset_data, bestmodel, threshold_z):
             alpha=alpha,
             linewidth=linewidth,
             label="Predicted offset",
+            rasterized=True,
         )
 
     ax.errorbar(

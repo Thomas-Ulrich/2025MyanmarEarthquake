@@ -82,7 +82,7 @@ data_obs = obs_trace.select(component="N")[0].data
 station_coords = {}
 station_coords["NPW"] = (96.14, 19.78)
 
-fig = plt.figure(figsize=(5, 2), dpi=80)
+fig = plt.figure(figsize=(5, 2), dpi=200)
 
 ax = fig.add_subplot(111)
 
@@ -115,12 +115,12 @@ for i, row in df.sort_values("gof_reg").iterrows():
             continue
         else:
             # print(f"Found matching station for receiver: {sta2comp}")
-            ax.plot(time_obs, data_obs, "k")
+            #ax.plot(time_obs, data_obs, "k")
 
             time_synth = synth[:, 0]
             data_synth = synth[:, 2]
             data_synth = cumulative_trapezoid(data_synth, time_synth, initial=0)
-            ax.plot(time_synth, data_synth, color=cmap(norm(gof)), alpha=0.2)
+            ax.plot(time_synth, data_synth, color=cmap(norm(gof)), alpha=0.2, rasterized=True)
 
 # Plot observation with uncertainty
 ax.plot(time_obs, data_obs, "k", linewidth=1)
